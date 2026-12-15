@@ -214,6 +214,32 @@ class OrdenReservaServiceTest {
   }
 
   @Test
+  void claimBloqueaOrdenEnRevisionConIntentoVigente() {
+    UUID ordenId = UUID.randomUUID();
+    UUID intentoId = UUID.randomUUID();
+    Orden o = orden("PAGO_PENDIENTE");
+    o.setIntentoActualId(intentoId);
+    o.setRequiereRevision(true);
+    when(ordenRepository.findByIdAndUsuarioIdAndEstadoAndIntentoActualId(
+        ordenId, USUARIO, "PAGO_PENDIENTE", intentoId)).thenReturn(Optional.of(o));
+
+    assertNull(service.reclamarPago(ordenId, USUARIO, intentoId));
+    verify(ordenRepository, never()).reclamar(any(), any(), any(), any());
+  }
+
+  @Test
+  void claimBloqueaOrdenEnRevisionAlGanarLaReserva() {
+    UUID ordenId = UUID.randomUUID();
+    UUID intentoId = UUID.randomUUID();
+    Orden o = orden("PAGO_PENDIENTE");
+    o.setRequiereRevision(true);
+    when(ordenRepository.reclamar(any(), any(), any(), any())).thenReturn(1);
+    when(ordenRepository.findById(ordenId)).thenReturn(Optional.of(o));
+
+    assertNull(service.reclamarPago(ordenId, USUARIO, intentoId));
+  }
+
+  @Test
   void claimsConcurrentesMismoUuidUnoGanaOtroRelee() {
     UUID ordenId = UUID.randomUUID();
     UUID intentoId = UUID.randomUUID();

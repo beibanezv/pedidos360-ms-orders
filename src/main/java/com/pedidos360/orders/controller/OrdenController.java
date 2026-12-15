@@ -60,7 +60,7 @@ public class OrdenController {
   public ResponseEntity<Map<String, Object>> claim(@PathVariable UUID ordenId,
       @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ClaimRequest body) {
     Long total = service.reclamarPago(ordenId, IdentityConfig.usuario(jwt), body.intentoId());
-    if (total == null) return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "intento no vigente"));
+    if (total == null) return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "orden no pagable"));
     return ResponseEntity.ok(Map.of("estado", "PAGO_PENDIENTE", "totalClp", total));
   }
 
