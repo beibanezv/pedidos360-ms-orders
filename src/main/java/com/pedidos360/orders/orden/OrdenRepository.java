@@ -29,7 +29,13 @@ public interface OrdenRepository extends JpaRepository<Orden, UUID> {
   int reclamar(@Param("id") UUID id, @Param("usuarioId") String usuarioId,
       @Param("intentoId") UUID intentoId, @Param("ahora") Instant ahora);
 
-  /** Solo RESERVADA vencida: PAGO_PENDIENTE nunca es tocada por el expirador. */
+  @Modifying
+  @Transactional
+  @Query("update Orden o set o.requiereRevision = true where o.estado = 'PAGO_PENDIENTE' "
+      + "and o.requiereRevision = false and o.reservaExpiraEn < :limite")
+  int marcarPendientesAntiguas(@Param("limite") Instant limite);
+
+  /** Solo RESERVADA vencida puede expirar y liberar stock. */
   @Modifying
   @Transactional
   @Query("update Orden o set o.estado = 'EXPIRADA' where o.id = :id "

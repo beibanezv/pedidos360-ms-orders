@@ -232,6 +232,9 @@ public class OrdenReservaService {
   @Transactional
   public void expirarReservas() {
     Instant ahora = Instant.now();
+    // El intento se reclama antes del vencimiento. Pasados otros siete días ya
+    // no entra en la conciliación automática. Nunca inferir rechazo por tiempo.
+    ordenRepository.marcarPendientesAntiguas(ahora.minus(7, java.time.temporal.ChronoUnit.DAYS));
     List<Orden> vencidas = ordenRepository.findByEstadoAndReservaExpiraEnBefore(
         "RESERVADA", ahora, PageRequest.of(0, 50));
     for (Orden orden : vencidas) {
