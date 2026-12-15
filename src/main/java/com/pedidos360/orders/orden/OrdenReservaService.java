@@ -175,16 +175,18 @@ public class OrdenReservaService {
     if (intentoId == null) throw new IllegalArgumentException("intentoId obligatorio");
     var previo = ordenRepository.findByIdAndUsuarioIdAndEstadoAndIntentoActualId(
         ordenId, usuarioId, "PAGO_PENDIENTE", intentoId);
-    if (previo.isPresent()) return previo.get().getTotalClp();
+    if (previo.isPresent()) {
+      return previo.get().isRequiereRevision() ? null : previo.get().getTotalClp();
+    }
     if (ordenRepository.reclamar(ordenId, usuarioId, intentoId, Instant.now()) == 1) {
       // La fila ya está bloqueada por este UPDATE dentro de la misma transacción.
-      return ordenRepository.findById(ordenId)
-          .orElseThrow(() -> new IllegalStateException("Orden desapareció al reclamar"))
-          .getTotalClp();
+      Orden reclamada = ordenRepository.findById(ordenId)
+          .orElseThrow(() -> new IllegalStateException("Orden desapareció al reclamar"));
+      return reclamada.isRequiereRevision() ? null : reclamada.getTotalClp();
     }
     return ordenRepository.findById(ordenId)
         .filter(o -> usuarioId.equals(o.getUsuarioId()) && intentoId.equals(o.getIntentoActualId())
-            && "PAGO_PENDIENTE".equals(o.getEstado()))
+            && "PAGO_PENDIENTE".equals(o.getEstado()) && !o.isRequiereRevision())
         .map(Orden::getTotalClp)
         .orElse(null);
   }
