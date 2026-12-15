@@ -78,6 +78,27 @@ class OrdenReservaPostgresTest {
     ordenes.deleteAllInBatch();
   }
 
+  @Test
+  void pagoAntiguoExigeRevisionSinPerderElIntentoNiLiberarStock() {
+    Orden anterior = guardar("PAGO_PENDIENTE");
+    UUID intento = UUID.randomUUID();
+    anterior.setIntentoActualId(intento);
+    anterior.setReservaExpiraEn(Instant.now().minus(8, ChronoUnit.DAYS));
+    ordenes.save(anterior);
+    Orden reciente = guardar("PAGO_PENDIENTE");
+    reciente.setReservaExpiraEn(Instant.now().minus(1, ChronoUnit.DAYS));
+    ordenes.save(reciente);
+
+    service.expirarReservas();
+    service.expirarReservas();
+    Orden revisada = recargar(anterior.getId());
+    assertTrue(revisada.isRequiereRevision());
+    assertEquals("PAGO_PENDIENTE", revisada.getEstado());
+    assertEquals(intento, revisada.getIntentoActualId());
+    assertEquals(false, recargar(reciente.getId()).isRequiereRevision());
+    assertEquals(0L, outbox.count());
+  }
+
   private Orden guardar(String estado) {
     Orden o = new Orden(UUID.randomUUID(), USUARIO, "comprador@mail.com", 19990L, "[]");
     o.setEstado(estado);

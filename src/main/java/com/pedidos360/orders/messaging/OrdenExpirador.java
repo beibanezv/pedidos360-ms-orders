@@ -4,7 +4,7 @@ import com.pedidos360.orders.orden.OrdenReservaService;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Solo RESERVADA vencida; PAGO_PENDIENTE nunca se toca (G0 §7.1). */
+/** Expira reservas vencidas y señala pagos antiguos sin liberar su stock. */
 @Component
 public class OrdenExpirador {
 
