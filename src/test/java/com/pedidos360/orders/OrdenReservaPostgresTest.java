@@ -200,6 +200,23 @@ class OrdenReservaPostgresTest {
   }
 
   @Test
+  void claimRechazadoDejaReservaEnRevisionSinCambiarEstado() {
+    Orden o = guardar("RESERVADA");
+    Instant vencimiento = Instant.now().plus(30, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.MICROS);
+    o.setReservaExpiraEn(vencimiento);
+    o.setRequiereRevision(true);
+    ordenes.save(o);
+
+    assertNull(service.reclamarPago(o.getId(), USUARIO, UUID.randomUUID()));
+    Orden revisada = recargar(o.getId());
+    assertEquals("RESERVADA", revisada.getEstado());
+    assertNull(revisada.getIntentoActualId());
+    assertEquals(vencimiento, revisada.getReservaExpiraEn());
+    assertTrue(revisada.isRequiereRevision());
+    assertEquals(0L, outbox.count());
+  }
+
+  @Test
   void claimsConcurrentesMismoUuidUnoGanaOtroRelee() {
     Orden o = guardar("RESERVADA");
     o.setReservaExpiraEn(Instant.now().plus(30, ChronoUnit.MINUTES));
@@ -225,6 +242,52 @@ class OrdenReservaPostgresTest {
     OrdenOutbox salida = outbox.findAll().get(0);
     assertNotNull(salida.getPayload());
     assertTrue(salida.getPayload().contains("EXPIRADA"));
+  }
+
+  @Test
+  void cancelarReservaEnRevisionNoEmiteLiberacion() {
+    Orden o = guardar("RESERVADA");
+    o.setReservaExpiraEn(Instant.now().plus(30, ChronoUnit.MINUTES));
+    o.setRequiereRevision(true);
+    ordenes.save(o);
+
+    assertEquals(ResultadoCancelacion.NO_CANCELADA, service.cancelar(o.getId(), USUARIO));
+    assertEquals("RESERVADA", recargar(o.getId()).getEstado());
+    assertEquals(0L, outbox.count());
+  }
+
+  @Test
+  void reservasEnRevisionNoOcupanElLoteDeExpiracion() {
+    Instant vencimientoAnterior = Instant.now().minus(2, ChronoUnit.HOURS);
+    for (int i = 0; i < 50; i++) {
+      Orden protegida = guardar("RESERVADA");
+      protegida.setReservaExpiraEn(vencimientoAnterior);
+      protegida.setRequiereRevision(true);
+      ordenes.save(protegida);
+    }
+    Orden vencida = guardar("RESERVADA");
+    vencida.setReservaExpiraEn(Instant.now().minus(30, ChronoUnit.MINUTES));
+    ordenes.save(vencida);
+
+    service.expirarReservas();
+
+    assertEquals("EXPIRADA", recargar(vencida.getId()).getEstado());
+    var protegidas = ordenes.findAll().stream().filter(Orden::isRequiereRevision).toList();
+    assertEquals(50, protegidas.size());
+    assertTrue(protegidas.stream().allMatch(o -> "RESERVADA".equals(o.getEstado())));
+    assertEquals(1L, outbox.count());
+    assertTrue(outbox.findAll().get(0).getPayload().contains(vencida.getId().toString()));
+  }
+
+  @Test
+  void expirarCompruebaLaRevisionAlActualizar() {
+    Orden o = guardar("RESERVADA");
+    o.setReservaExpiraEn(Instant.now().minus(30, ChronoUnit.MINUTES));
+    o.setRequiereRevision(true);
+    ordenes.save(o);
+
+    assertEquals(0, ordenes.expirar(o.getId(), Instant.now()));
+    assertEquals("RESERVADA", recargar(o.getId()).getEstado());
   }
 
   @Test

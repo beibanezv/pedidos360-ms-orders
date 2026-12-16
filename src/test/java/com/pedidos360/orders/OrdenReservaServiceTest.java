@@ -422,7 +422,7 @@ class OrdenReservaServiceTest {
     UUID ordenId = o.getId();
     o.setReservaExpiraEn(Instant.now().minus(1, ChronoUnit.MINUTES));
     dedupProcesados();
-    when(ordenRepository.findByEstadoAndReservaExpiraEnBefore(any(), any(), any(Pageable.class)))
+    when(ordenRepository.buscarReservasParaExpirar(any(), any(Pageable.class)))
         .thenReturn(List.of(o));
     when(ordenRepository.expirar(eq(ordenId), any())).thenReturn(1);
 

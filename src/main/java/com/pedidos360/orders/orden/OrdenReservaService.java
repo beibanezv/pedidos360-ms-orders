@@ -237,8 +237,7 @@ public class OrdenReservaService {
     // El intento se reclama antes del vencimiento. Pasados otros siete días ya
     // no entra en la conciliación automática. Nunca inferir rechazo por tiempo.
     ordenRepository.marcarPendientesAntiguas(ahora.minus(7, java.time.temporal.ChronoUnit.DAYS));
-    List<Orden> vencidas = ordenRepository.findByEstadoAndReservaExpiraEnBefore(
-        "RESERVADA", ahora, PageRequest.of(0, 50));
+    List<Orden> vencidas = ordenRepository.buscarReservasParaExpirar(ahora, PageRequest.of(0, 50));
     for (Orden orden : vencidas) {
       if (ordenRepository.expirar(orden.getId(), ahora) == 1) {
         liberar(orden, "EXPIRADA", ahora);
