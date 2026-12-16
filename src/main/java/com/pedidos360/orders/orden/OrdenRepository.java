@@ -25,7 +25,7 @@ public interface OrdenRepository extends JpaRepository<Orden, UUID> {
   @Transactional
   @Query("update Orden o set o.estado = 'PAGO_PENDIENTE', o.intentoActualId = :intentoId "
       + "where o.id = :id and o.usuarioId = :usuarioId and o.estado = 'RESERVADA' "
-      + "and o.reservaExpiraEn > :ahora and o.intentoActualId is null")
+      + "and o.reservaExpiraEn > :ahora and o.intentoActualId is null and o.requiereRevision = false")
   int reclamar(@Param("id") UUID id, @Param("usuarioId") String usuarioId,
       @Param("intentoId") UUID intentoId, @Param("ahora") Instant ahora);
 

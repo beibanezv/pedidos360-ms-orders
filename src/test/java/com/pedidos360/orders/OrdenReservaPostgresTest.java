@@ -200,6 +200,23 @@ class OrdenReservaPostgresTest {
   }
 
   @Test
+  void claimRechazadoDejaReservaEnRevisionSinCambiarEstado() {
+    Orden o = guardar("RESERVADA");
+    Instant vencimiento = Instant.now().plus(30, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.MICROS);
+    o.setReservaExpiraEn(vencimiento);
+    o.setRequiereRevision(true);
+    ordenes.save(o);
+
+    assertNull(service.reclamarPago(o.getId(), USUARIO, UUID.randomUUID()));
+    Orden revisada = recargar(o.getId());
+    assertEquals("RESERVADA", revisada.getEstado());
+    assertNull(revisada.getIntentoActualId());
+    assertEquals(vencimiento, revisada.getReservaExpiraEn());
+    assertTrue(revisada.isRequiereRevision());
+    assertEquals(0L, outbox.count());
+  }
+
+  @Test
   void claimsConcurrentesMismoUuidUnoGanaOtroRelee() {
     Orden o = guardar("RESERVADA");
     o.setReservaExpiraEn(Instant.now().plus(30, ChronoUnit.MINUTES));
