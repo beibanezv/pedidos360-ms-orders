@@ -245,6 +245,52 @@ class OrdenReservaPostgresTest {
   }
 
   @Test
+  void cancelarReservaEnRevisionNoEmiteLiberacion() {
+    Orden o = guardar("RESERVADA");
+    o.setReservaExpiraEn(Instant.now().plus(30, ChronoUnit.MINUTES));
+    o.setRequiereRevision(true);
+    ordenes.save(o);
+
+    assertEquals(ResultadoCancelacion.NO_CANCELADA, service.cancelar(o.getId(), USUARIO));
+    assertEquals("RESERVADA", recargar(o.getId()).getEstado());
+    assertEquals(0L, outbox.count());
+  }
+
+  @Test
+  void reservasEnRevisionNoOcupanElLoteDeExpiracion() {
+    Instant vencimientoAnterior = Instant.now().minus(2, ChronoUnit.HOURS);
+    for (int i = 0; i < 50; i++) {
+      Orden protegida = guardar("RESERVADA");
+      protegida.setReservaExpiraEn(vencimientoAnterior);
+      protegida.setRequiereRevision(true);
+      ordenes.save(protegida);
+    }
+    Orden vencida = guardar("RESERVADA");
+    vencida.setReservaExpiraEn(Instant.now().minus(30, ChronoUnit.MINUTES));
+    ordenes.save(vencida);
+
+    service.expirarReservas();
+
+    assertEquals("EXPIRADA", recargar(vencida.getId()).getEstado());
+    var protegidas = ordenes.findAll().stream().filter(Orden::isRequiereRevision).toList();
+    assertEquals(50, protegidas.size());
+    assertTrue(protegidas.stream().allMatch(o -> "RESERVADA".equals(o.getEstado())));
+    assertEquals(1L, outbox.count());
+    assertTrue(outbox.findAll().get(0).getPayload().contains(vencida.getId().toString()));
+  }
+
+  @Test
+  void expirarCompruebaLaRevisionAlActualizar() {
+    Orden o = guardar("RESERVADA");
+    o.setReservaExpiraEn(Instant.now().minus(30, ChronoUnit.MINUTES));
+    o.setRequiereRevision(true);
+    ordenes.save(o);
+
+    assertEquals(0, ordenes.expirar(o.getId(), Instant.now()));
+    assertEquals("RESERVADA", recargar(o.getId()).getEstado());
+  }
+
+  @Test
   void rechazadoViejoDeOtroIntentoNoDesbloqueaElActual() {
     Orden o = guardar("PAGO_PENDIENTE");
     UUID actual = UUID.randomUUID();

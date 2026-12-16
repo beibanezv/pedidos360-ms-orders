@@ -15,7 +15,9 @@ public interface OrdenRepository extends JpaRepository<Orden, UUID> {
 
   List<Orden> findByUsuarioIdOrderByCreatedAtDesc(String usuarioId);
 
-  List<Orden> findByEstadoAndReservaExpiraEnBefore(String estado, Instant ahora, Pageable pageable);
+  @Query("select o from Orden o where o.estado = 'RESERVADA' and o.requiereRevision = false "
+      + "and o.reservaExpiraEn <= :ahora order by o.reservaExpiraEn, o.id")
+  List<Orden> buscarReservasParaExpirar(@Param("ahora") Instant ahora, Pageable pageable);
 
   Optional<Orden> findByIdAndUsuarioIdAndEstadoAndIntentoActualId(
       UUID id, String usuarioId, String estado, UUID intentoActualId);
@@ -39,7 +41,7 @@ public interface OrdenRepository extends JpaRepository<Orden, UUID> {
   @Modifying
   @Transactional
   @Query("update Orden o set o.estado = 'EXPIRADA' where o.id = :id "
-      + "and o.estado = 'RESERVADA' and o.reservaExpiraEn <= :ahora")
+      + "and o.estado = 'RESERVADA' and o.requiereRevision = false and o.reservaExpiraEn <= :ahora")
   int expirar(@Param("id") UUID id, @Param("ahora") Instant ahora);
 
   /**
@@ -61,7 +63,8 @@ public interface OrdenRepository extends JpaRepository<Orden, UUID> {
 
   @Modifying
   @Transactional
-  @Query("update Orden o set o.estado = 'CANCELADA' where o.id = :id and o.estado = 'RESERVADA'")
+  @Query("update Orden o set o.estado = 'CANCELADA' where o.id = :id "
+      + "and o.estado = 'RESERVADA' and o.requiereRevision = false")
   int cancelarReservada(@Param("id") UUID id);
 
   @Modifying
